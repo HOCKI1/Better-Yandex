@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Better Yandex
 // @namespace    http://tampermonkey.net/
-// @version      1.2.1
+// @version      1.2.4
 // @description  Вырезает промо и рекламу в сервисах Яндекса, заменяет переведённые Турбо-страницы в поиске на оригинальные ссылки
 // @author       Hockii x Gemini
 // @match        https://ya.ru/*
@@ -33,6 +33,14 @@
 // @match        https://market.yandex.ru/*
 // @match        https://market.yandex.kz/*
 // @match        https://market.yandex.by/*
+// @match        https://id.yandex.ru/*
+// @match        https://id.yandex.kz/*
+// @match        https://id.yandex.by/*
+// @match        https://id.yandex.com/*
+// @match        https://passport.yandex.ru/*
+// @match        https://passport.yandex.kz/*
+// @match        https://passport.yandex.by/*
+// @match        https://passport.yandex.com/*
 // @updateURL    https://raw.githubusercontent.com/HOCKI1/Better-Yandex/main/Better-Yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/HOCKI1/Better-Yandex/main/Better-Yandex.user.js
 // @run-at       document-start
@@ -69,6 +77,17 @@
         // 5. Всплывающий попап сверху
         '.DistributionPopup',
         'div[class*="DistributionPopup"]',
+
+        // Промо-баннеры в виджете профиля / Яндекс ID (Плюс, Go и др.)
+        'div[style*="flex-direction: column"]:has(> div[data-log="banner"])',
+        'div[data-log="banner"]:has([data-testid="banner"])',
+        'div[data-testid="banner"]:has([data-testid="banner-cover"])',
+        'div[data-testid="banner"]:has(img[src*="yandex-id-static/banners"])',
+
+        // Пункт «Подключить Плюс» в меню профиля / Яндекс ID
+        'a[data-log="get-plus"]',
+        'a[data-testid="get-plus"]',
+        'a[href*="plus.yandex."][href*="zaloginplus"]',
 
         // ==========================================
         // ЯНДЕКС ПОЧТА И ДИСК
@@ -142,6 +161,11 @@
         'div[data-reqid]:has([id^="advRsyaReact_"])',
         'div[data-reqid]:has([id*="rsya-guarantee"])',
         'div[id^="advRsyaReact_"]',
+
+        // Плавающая кнопка розыгрыша «За призами — сюда» (FortuneWheel)
+        'div.FortuneWheel',
+        'div[class*="FortuneWheel"]',
+        'a.FortuneWheelFab',
 
         // ==========================================
         // ЯНДЕКС КАРТИНКИ
@@ -365,5 +389,49 @@
         window.addEventListener('load', () => {
             setTimeout(processTurboItems, 1500);
         });
+    }
+
+    // ==========================================
+    // ДИНАМИЧЕСКОЕ УДАЛЕНИЕ АСИНХРОННЫХ БАННЕРОВ (ЯНДЕКС ID И ДР.)
+    // ==========================================
+    const DYNAMIC_REMOVE_SELECTORS = [
+        'div[style*="flex-direction: column"]:has(> div[data-log="banner"])',
+        'div[data-log="banner"]:has([data-testid="banner"])',
+        'div[data-testid="banner"]:has(img[src*="yandex-id-static/banners"])',
+        'a[data-log="get-plus"]',
+        'a[data-testid="get-plus"]'
+    ].join(', ');
+
+    function removeAsyncBanners(root = document) {
+        if (!root || !root.querySelectorAll) return;
+        root.querySelectorAll(DYNAMIC_REMOVE_SELECTORS).forEach(el => {
+            el.remove();
+        });
+    }
+
+    const dynamicObserver = new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+            for (const node of mutation.addedNodes) {
+                if (node.nodeType !== 1) continue;
+                if (node.matches && node.matches(DYNAMIC_REMOVE_SELECTORS)) {
+                    node.remove();
+                } else {
+                    removeAsyncBanners(node);
+                }
+            }
+        }
+    });
+
+    function startDynamicObserver() {
+        const target = document.body || document.documentElement;
+        if (!target) return;
+        removeAsyncBanners(target);
+        dynamicObserver.observe(target, { childList: true, subtree: true });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startDynamicObserver);
+    } else {
+        startDynamicObserver();
     }
 })();
