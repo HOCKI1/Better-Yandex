@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Better Yandex
 // @namespace    http://tampermonkey.net/
-// @version      1.2.0
+// @version      1.2.1
 // @description  Вырезает промо и рекламу в сервисах Яндекса, заменяет переведённые Турбо-страницы в поиске на оригинальные ссылки
 // @author       Hockii x Gemini
 // @match        https://ya.ru/*
@@ -157,6 +157,13 @@
         '.JustifierRowLayout-Incut:has([aria-label*="реклам"])',
         '[aria-label="Баннер с рекламой"]',
         '.JustifierRowLayout-Incut:has(div[id*="-cross-page-"])',
+
+        // Рекламный блок в боковой панели просмотрщика Картинок (ImagesViewerGrid-SidebarAd)
+        'div[style*="position: absolute"]:has(> .ImagesViewerGrid-SidebarAd)',
+        'div[style*="position: absolute"]:has(#viewer-grid-sidebar)',
+        'div[style*="position: absolute"]:has(> div[class*="ImagesViewerGrid-"][class*="Ad"])',
+        '.ImagesViewerGrid-SidebarAd',
+        '#viewer-grid-sidebar',
 
         // ==========================================
         // ЯНДЕКС ВИДЕО
