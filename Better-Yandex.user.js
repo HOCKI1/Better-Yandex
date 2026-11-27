@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Better Yandex
 // @namespace    http://tampermonkey.net/
-// @version      1.2.4
+// @version      1.2.5
 // @description  Вырезает промо и рекламу в сервисах Яндекса, заменяет переведённые Турбо-страницы в поиске на оригинальные ссылки
 // @author       Hockii x Gemini
 // @match        https://ya.ru/*
@@ -88,6 +88,12 @@
         'a[data-log="get-plus"]',
         'a[data-testid="get-plus"]',
         'a[href*="plus.yandex."][href*="zaloginplus"]',
+
+        // Секции промо-баннеров и Яндекс Плюса в личном кабинете Яндекс ID
+        'section[data-testid="banners-section"]',
+        'section[data-testid="plus-section"]',
+        'div[data-testid="promo-banner"]',
+        'div[data-testid="plus-empty-banner"]',
 
         // ==========================================
         // ЯНДЕКС ПОЧТА И ДИСК
@@ -399,7 +405,9 @@
         'div[data-log="banner"]:has([data-testid="banner"])',
         'div[data-testid="banner"]:has(img[src*="yandex-id-static/banners"])',
         'a[data-log="get-plus"]',
-        'a[data-testid="get-plus"]'
+        'a[data-testid="get-plus"]',
+        'section[data-testid="banners-section"]',
+        'section[data-testid="plus-section"]',
     ].join(', ');
 
     function removeAsyncBanners(root = document) {
