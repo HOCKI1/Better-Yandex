@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Better Yandex
 // @namespace    http://tampermonkey.net/
-// @version      1.2.5
+// @version      1.2.8
 // @description  Вырезает промо и рекламу в сервисах Яндекса, заменяет переведённые Турбо-страницы в поиске на оригинальные ссылки
 // @author       Hockii x Gemini
 // @match        https://ya.ru/*
@@ -37,18 +37,53 @@
 // @match        https://id.yandex.kz/*
 // @match        https://id.yandex.by/*
 // @match        https://id.yandex.com/*
-// @match        https://passport.yandex.ru/*
-// @match        https://passport.yandex.kz/*
-// @match        https://passport.yandex.by/*
-// @match        https://passport.yandex.com/*
+// @match        https://360.yandex.ru/mail*
+// @match        https://360.yandex.kz/mail*
+// @match        https://360.yandex.by/mail*
+// @match        https://360.yandex.com/mail*
+// @match        https://360.yandex.ru/disk*
+// @match        https://360.yandex.kz/disk*
+// @match        https://360.yandex.by/disk*
+// @match        https://360.yandex.com/disk*
 // @updateURL    https://raw.githubusercontent.com/HOCKI1/Better-Yandex/main/Better-Yandex.user.js
 // @downloadURL  https://raw.githubusercontent.com/HOCKI1/Better-Yandex/main/Better-Yandex.user.js
 // @run-at       document-start
-// @grant        none
+// @grant        GM_addStyle
 // ==/UserScript==
 
 (function() {
     'use strict';
+
+    // ==========================================
+    // АВТОРЕДИРЕКТ С ЯНДЕКС 360 НА ПОЧТУ И ДИСК
+    // ==========================================
+    const yandex360Match = location.hostname.match(/^360\.yandex\.(ru|kz|by|com)$/);
+    if (yandex360Match) {
+        const tld = yandex360Match[1];
+
+        if (location.pathname.startsWith('/mail')) {
+            const subPath = location.pathname.replace(/^\/mail\/?/, '/');
+            location.replace(`https://mail.yandex.${tld}${subPath}${location.search}${location.hash}`);
+            return;
+        }
+
+        if (location.pathname.startsWith('/disk')) {
+            const subPath = location.pathname.replace(/^\/disk\/?/, '/');
+            location.replace(`https://disk.yandex.com${subPath}${location.search}${location.hash}`);
+            return;
+        }
+    }
+
+    function injectCSS(cssText, id) {
+        if (typeof GM_addStyle === 'function') {
+            GM_addStyle(cssText);
+            return;
+        }
+        const style = document.createElement('style');
+        if (id) style.id = id;
+        style.textContent = cssText;
+        (document.head || document.documentElement || document).appendChild(style);
+    }
 
     const SELECTORS = [
         // ==========================================
@@ -89,6 +124,11 @@
         'a[data-testid="get-plus"]',
         'a[href*="plus.yandex."][href*="zaloginplus"]',
 
+        // Пункт «Тарифы Яндекс 360» в меню профиля / Яндекс ID
+        'a[data-log="get-premium"]',
+        'a[data-testid="get-premium"]',
+        'a[href*="360.yandex."][href*="premium-plans"]',
+
         // Секции промо-баннеров и Яндекс Плюса в личном кабинете Яндекс ID
         'section[data-testid="banners-section"]',
         'section[data-testid="plus-section"]',
@@ -98,6 +138,11 @@
         // ==========================================
         // ЯНДЕКС ПОЧТА И ДИСК
         // ==========================================
+
+        // Полноэкранный промо-модальник Яндекс 360 («2 ТБ на Диске» и др.)
+        'div[data-test-id="promofullscreen"]',
+        'div.Modal[data-promo-name]',
+        'div[class*="Modal"]:has(div[class*="Fullscreen_promoContentWrapper"])',
 
         // Футер экосистемы в сайдбаре (логотип 360, ссылка на приложение)
         '[data-testid="left-column_ecosystem-footer"]',
@@ -188,7 +233,7 @@
         '[aria-label="Баннер с рекламой"]',
         '.JustifierRowLayout-Incut:has(div[id*="-cross-page-"])',
 
-        // Рекламный блок в боковой панели просмотрщика Картинок (ImagesViewerGrid-SidebarAd)
+        // Рекламный блок в боковой панели и под картинкой просмотрщика (ImagesViewerGrid-*Ad)
         'div[style*="position: absolute"]:has(> .ImagesViewerGrid-SidebarAd)',
         'div[style*="position: absolute"]:has(#viewer-grid-sidebar)',
         'div[style*="position: absolute"]:has(> div[class*="ImagesViewerGrid-"][class*="Ad"])',
@@ -282,9 +327,7 @@
         'div:has(> div > [data-auto="qrCodePicture"])'
     ];
 
-    const style = document.createElement('style');
-    style.id = 'ya-cleaner-prod';
-    style.textContent = `
+    injectCSS(`
         /* Скрытие всех рекламных, промо и сервисных элементов */
         ${SELECTORS.join(',\n        ')} {
             display: none !important;
@@ -311,28 +354,23 @@
             position: static !important;
         }
 
-        /* Разблокировка скролла при вызове промо-дровера Маркета */
+        /* Разблокировка скролла при вызове промо-дровера Маркета и полноэкранного модальника 360 */
         html:has([data-zone-name="appDistributionPopup"]),
-        body:has([data-zone-name="appDistributionPopup"]) {
+        body:has([data-zone-name="appDistributionPopup"]),
+        html:has([data-test-id="promofullscreen"]),
+        body:has([data-test-id="promofullscreen"]),
+        html:has(.Modal[data-promo-name]),
+        body:has(.Modal[data-promo-name]) {
             overflow: auto !important;
             position: static !important;
         }
-    `;
-
-    if (document.head) {
-        document.head.appendChild(style);
-    } else {
-        const root = document.documentElement || document;
-        root.appendChild(style);
-    }
+    `, 'ya-cleaner-prod');
 
     // ==========================================
     // ПЕРЕСБОРКА СЕТКИ ТОВАРОВ НА МАРКЕТЕ
     // ==========================================
     if (location.hostname.includes('market.')) {
-        const marketGridStyle = document.createElement('style');
-        marketGridStyle.id = 'ya-market-grid-fix';
-        marketGridStyle.textContent = `
+        injectCSS(`
             /* Включаем плотный автопоток для грид-контейнера */
             div:has(> div[style*="grid-row"][style*="grid-column"]) {
                 grid-auto-flow: row dense !important;
@@ -343,8 +381,7 @@
                 grid-row: auto !important;
                 grid-column: auto !important;
             }
-        `;
-        (document.head || document.documentElement).appendChild(marketGridStyle);
+        `, 'ya-market-grid-fix');
     }
 
     // ==========================================
@@ -406,8 +443,12 @@
         'div[data-testid="banner"]:has(img[src*="yandex-id-static/banners"])',
         'a[data-log="get-plus"]',
         'a[data-testid="get-plus"]',
+        'a[data-log="get-premium"]',
+        'a[data-testid="get-premium"]',
         'section[data-testid="banners-section"]',
         'section[data-testid="plus-section"]',
+        'div[data-test-id="promofullscreen"]',
+        'div.Modal[data-promo-name]'
     ].join(', ');
 
     function removeAsyncBanners(root = document) {
